@@ -196,7 +196,8 @@ class WslEnvStatus:
 
     @property
     def ready(self) -> bool:
-        return bool(self.autodeme_path) and self.python_ok
+        # 自包含 runtime 不依赖宿主 WSL 的 Python 版本
+        return bool(self.autodeme_path)
 
 
 def parse_wsl_probe_output(distro: str, text: str) -> WslEnvStatus:
@@ -240,9 +241,13 @@ def probe_wsl_env(distro: str) -> WslEnvStatus:
         _WSL_FIND_PYTHON_SNIPPET
         + "\n"
         + "GIT=$(command -v git >/dev/null 2>&1 && echo 1 || echo 0)\n"
-        + "AD=$(command -v autodeme 2>/dev/null || true)\n"
-        + 'if [ -z "$AD" ] && [ -x "$HOME/.local/share/autodeme-wsl/.venv/bin/autodeme" ]; then\n'
+        + 'AD=""\n'
+        + 'if [ -x "$HOME/.local/share/autodeme-wsl/runtime/bin/autodeme" ]; then\n'
+        + '  AD="$HOME/.local/share/autodeme-wsl/runtime/bin/autodeme"\n'
+        + 'elif [ -x "$HOME/.local/share/autodeme-wsl/.venv/bin/autodeme" ]; then\n'
         + '  AD="$HOME/.local/share/autodeme-wsl/.venv/bin/autodeme"\n'
+        + "else\n"
+        + "  AD=$(command -v autodeme 2>/dev/null || true)\n"
         + "fi\n"
         + 'echo "PY_PATH=$PY"\n'
         + 'echo "PY_VER=$PY_VER"\n'
@@ -278,9 +283,29 @@ def build_wsl_setup_script(
     bundle_win_path: str = "",
     package_spec: str = "autodeme",
 ) -> str:
-    """生成 WSL2 四步确定性初始化脚本（严禁使用 sudo 修改系统）。"""
+    """生成 WSL2 确定性初始化脚本（离线模式为自包含运行时，零依赖宿主 Python，严禁 sudo）。"""
+    if mode == "offline":
+        wsl_bundle = windows_to_wsl_path(bundle_win_path)
+        if not wsl_bundle:
+            raise ValueError("离线安装必须指定 WSL 离线包路径")
+        q_bundle = shlex.quote(wsl_bundle)
+        runtime_bin = "$HOME/.local/share/autodeme-wsl/runtime/bin/autodeme"
+        return (
+            "set -euo pipefail\n"
+            'echo "[STEP 1/3] 准备 WSL2 自包含运行时目录..."\n'
+            'mkdir -p "$HOME/.local/share/autodeme-wsl"\n'
+            'rm -rf "$HOME/.local/share/autodeme-wsl/runtime"\n'
+            'echo "[STEP 2/3] 解压自包含 Python 3.12 + autodeme 运行时..."\n'
+            f'tar -xzf {q_bundle} -C "$HOME/.local/share/autodeme-wsl"\n'
+            f'chmod 755 "{runtime_bin}"\n'
+            'echo "[STEP 3/3] 执行冒烟核验..."\n'
+            f'"{runtime_bin}" --help >/dev/null\n'
+            'echo "[DONE] WSL2 自包含运行时初始化完成"\n'
+        )
+
     venv_dir = "$HOME/.local/share/autodeme-wsl/.venv"
-    header = (
+    q_pkg = shlex.quote(package_spec.strip() or "autodeme")
+    return (
         "set -euo pipefail\n"
         'echo "[STEP 1/4] 检查 WSL2 Python 3.10+ 与 venv..."\n' + _WSL_FIND_PYTHON_SNIPPET + "\n"
         '[ "$PY_OK" = "1" ] && [ -n "$PY" ] || '
@@ -291,32 +316,13 @@ def build_wsl_setup_script(
         'echo "[STEP 2/4] 创建隔离虚拟环境..."\n'
         'mkdir -p "$HOME/.local/share/autodeme-wsl"\n'
         f'if [ ! -x "{venv_dir}/bin/python" ]; then "$PY" -m venv "{venv_dir}"; fi\n'
-    )
-    if mode == "offline":
-        wsl_bundle = windows_to_wsl_path(bundle_win_path)
-        if not wsl_bundle:
-            raise ValueError("离线安装必须指定 WSL 离线包路径")
-        q_bundle = shlex.quote(wsl_bundle)
-        install = (
-            'echo "[STEP 3/4] 从离线包安装 autodeme 与 codebuddy-agent-sdk..."\n'
-            'TMP_DIR="$(mktemp -d)"\n'
-            "trap 'rm -rf \"$TMP_DIR\"' EXIT\n"
-            f'tar -xzf {q_bundle} -C "$TMP_DIR"\n'
-            f'"{venv_dir}/bin/pip" install --no-index --find-links="$TMP_DIR" autodeme\n'
-        )
-    else:
-        q_pkg = shlex.quote(package_spec.strip() or "autodeme")
-        install = (
-            'echo "[STEP 3/4] 在线安装 autodeme 与 codebuddy-agent-sdk..."\n'
-            f'"{venv_dir}/bin/pip" install --upgrade pip\n'
-            f'"{venv_dir}/bin/pip" install --upgrade {q_pkg}\n'
-        )
-    verify = (
+        'echo "[STEP 3/4] 在线安装 autodeme 与 codebuddy-agent-sdk..."\n'
+        f'"{venv_dir}/bin/pip" install --upgrade pip\n'
+        f'"{venv_dir}/bin/pip" install --upgrade {q_pkg}\n'
         'echo "[STEP 4/4] 执行冒烟核验..."\n'
         f'"{venv_dir}/bin/autodeme" --help >/dev/null\n'
         'echo "[DONE] WSL2 运行时初始化完成"\n'
     )
-    return header + install + verify
 
 
 def setup_wsl_backend(
@@ -373,11 +379,14 @@ def build_wsl_launch_command(
         inner = f"{py_expr} -m autodeme.cli ui --host 127.0.0.1 --port {safe_port} --no-show"
     else:
         inner = (
-            "if command -v autodeme >/dev/null 2>&1; then "
-            f"exec autodeme ui --host 127.0.0.1 --port {safe_port} --no-show; "
-            'elif [ -x "$HOME/.local/share/autodeme-wsl/.venv/bin/autodeme" ]; then '
-            f'exec "$HOME/.local/share/autodeme-wsl/.venv/bin/autodeme" ui '
+            'if [ -x "$HOME/.local/share/autodeme-wsl/runtime/bin/autodeme" ]; then '
+            'exec "$HOME/.local/share/autodeme-wsl/runtime/bin/autodeme" ui '
             f"--host 127.0.0.1 --port {safe_port} --no-show; "
+            'elif [ -x "$HOME/.local/share/autodeme-wsl/.venv/bin/autodeme" ]; then '
+            'exec "$HOME/.local/share/autodeme-wsl/.venv/bin/autodeme" ui '
+            f"--host 127.0.0.1 --port {safe_port} --no-show; "
+            "elif command -v autodeme >/dev/null 2>&1; then "
+            f"exec autodeme ui --host 127.0.0.1 --port {safe_port} --no-show; "
             "else "
             "echo 'autodeme not found in WSL' >&2; exit 127; "
             "fi"

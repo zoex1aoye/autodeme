@@ -702,11 +702,13 @@ async def open_global_settings_dialog(
                         init_offline_btn.enable()
                         save_backend_btn.disable()
                     else:
-                        probe_badge.text = "环境缺失"
-                        probe_badge.props("color=negative")
-                        probe_msg.text = status.error or "WSL 环境不满足要求"
+                        probe_badge.text = "需离线包或装 Python"
+                        probe_badge.props("color=warning")
+                        probe_msg.text = (
+                            status.error or "宿主 WSL 缺少 Python 3.10+ / venv"
+                        ) + "；可直接点击「离线包安装...」导入自包含运行时"
                         init_online_btn.disable()
-                        init_offline_btn.disable()
+                        init_offline_btn.enable()
                         save_backend_btn.disable()
 
                 async def _run_wsl_setup(

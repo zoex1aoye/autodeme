@@ -54,27 +54,47 @@ jobs:
           retention-days: 14
 
   build-linux-wsl-bundle:
-    name: Linux x64 WSL Offline Bundle (wheels tar.gz)
+    name: Linux x64 WSL Self-Contained Runtime (tar.gz)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
-      - name: Set up Python 3.12
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
 
-      - name: Build Linux x64 WSL offline wheel bundle
+      - name: Build self-contained relocatable WSL runtime (Python 3.12 + deps)
         shell: bash
         run: |
-          PKG_VER=$(python -c "import tomllib; print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])")
+          PKG_VER=$(python3 -c "import tomllib; print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])")
           if [[ "${{ github.ref }}" == refs/tags/v* ]]; then
             PKG_VER="${GITHUB_REF_NAME#v}"
           fi
-          python -m pip install --upgrade pip
-          mkdir -p dist wsl_wheels
-          python -m pip wheel --wheel-dir wsl_wheels .
-          tar -czf "dist/autodeme-wsl-bundle-${PKG_VER}-linux-x64.tar.gz" -C wsl_wheels .
+          rm -rf build/wsl_stage dist
+          mkdir -p build/wsl_stage/runtime/bin dist
+          # 下载完全独立的 python-build-standalone（不依赖宿主 WSL Python 版本或 python3-venv）
+          uv python install 3.12 --install-dir build/wsl_py
+          PY_ROOT="$(find build/wsl_py -maxdepth 2 -type d -name 'cpython-3.12*' | head -n 1)"
+          if [ -z "$PY_ROOT" ] || [ ! -x "$PY_ROOT/bin/python3" ]; then
+            echo "ERROR: Failed to locate standalone Python 3.12 under build/wsl_py" >&2
+            exit 1
+          fi
+          cp -a "$PY_ROOT" build/wsl_stage/runtime/python
+          # 直接安装依赖到独立 Python 运行时内
+          build/wsl_stage/runtime/python/bin/python3 -m pip install --upgrade pip
+          build/wsl_stage/runtime/python/bin/python3 -m pip install .
+          # 写入完全可重定位的启动脚本（零硬编码绝对路径）
+          cat > build/wsl_stage/runtime/bin/autodeme <<'EOF'
+          #!/usr/bin/env sh
+          set -e
+          BASE_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+          export PYTHONHOME="$BASE_DIR/python"
+          unset PYTHONPATH
+          exec "$BASE_DIR/python/bin/python3" -m autodeme.cli "$@"
+          EOF
+          chmod 755 build/wsl_stage/runtime/bin/autodeme
+          # 冒烟验证可重定位运行时
+          build/wsl_stage/runtime/bin/autodeme --help >/dev/null
+          tar -czf "dist/autodeme-wsl-bundle-${PKG_VER}-linux-x64.tar.gz" -C build/wsl_stage runtime
           ls -lh "dist/autodeme-wsl-bundle-${PKG_VER}-linux-x64.tar.gz"
 
       - name: Upload Linux WSL bundle artifact

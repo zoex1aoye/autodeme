@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "autodeme"
-version = "0.1.1"
+version = "0.1.2"
 description = "基于 CodeBuddy Agent SDK 的确定性可控开发工作流编排器"
 readme = "AGENTS.md"
 requires-python = ">=3.10"

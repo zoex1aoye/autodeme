@@ -160,8 +160,10 @@ def test_build_wsl_setup_script_online_and_offline_no_sudo(tmp_path: Path, monke
         bundle_win_path=r"C:\Temp\autodeme-wsl-bundle-linux-x64.tar.gz",
     )
     assert "sudo" not in offline
-    assert "--no-index --find-links=" in offline
+    assert "[STEP 1/3]" in offline and "[STEP 3/3]" in offline
     assert "/mnt/c/Temp/autodeme-wsl-bundle-linux-x64.tar.gz" in offline
+    assert "$HOME/.local/share/autodeme-wsl/runtime/bin/autodeme" in offline
+    assert "pip install" not in offline
 
     fake = subprocess.CompletedProcess(
         args=["wsl.exe"],
