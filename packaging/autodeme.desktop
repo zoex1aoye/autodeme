@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=autodeme
+Comment=Deterministic Controlled Development Workflow Orchestrator
+Exec=autodeme
+Terminal=false
+Categories=Development;IDE;
+StartupNotify=true

@@ -1,0 +1,1178 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>acathere MVP — 目标、用户故事与交互原型对齐</title>
+  <style>
+    :root {
+      --bg: #f6f8fa;
+      --surface: #ffffff;
+      --surface-2: #f0f3f7;
+      --border: #d8dee4;
+      --text: #1f2328;
+      --muted: #59636e;
+      --primary: #0969da;
+      --primary-soft: #ddf4ff;
+      --success: #1a7f37;
+      --success-soft: #dafbe1;
+      --warn: #9a6700;
+      --warn-soft: #fff8c5;
+      --danger: #cf222e;
+      --danger-soft: #ffebe9;
+      --purple: #8250df;
+      --purple-soft: #fbefff;
+      --radius: 10px;
+      --shadow: 0 1px 3px rgba(31, 35, 40, 0.06), 0 4px 12px rgba(31, 35, 40, 0.04);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+    }
+
+    /* Top Header */
+    .topbar {
+      background: #161b22;
+      color: #f0f6fc;
+      padding: 16px 28px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      border-bottom: 1px solid #30363d;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand-badge {
+      background: linear-gradient(135deg, #2f81f7, #8250df);
+      color: #fff;
+      font-weight: 700;
+      font-size: 13px;
+      padding: 4px 10px;
+      border-radius: 6px;
+      letter-spacing: 0.4px;
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 600;
+    }
+    .brand p {
+      margin: 0;
+      font-size: 12px;
+      color: #8b949e;
+    }
+
+    .nav-tabs {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .nav-tab {
+      background: #21262d;
+      color: #c9d1d9;
+      border: 1px solid #30363d;
+      padding: 8px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 500;
+      transition: all 0.15s ease;
+    }
+    .nav-tab:hover { background: #30363d; color: #fff; }
+    .nav-tab.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+
+    .container {
+      max-width: 1280px;
+      margin: 24px auto;
+      padding: 0 24px 48px;
+    }
+
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    .section-title {
+      font-size: 20px;
+      font-weight: 700;
+      margin: 0 0 6px;
+    }
+    .section-desc {
+      color: var(--muted);
+      margin: 0 0 20px;
+      font-size: 14px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 16px;
+    }
+    @media (max-width: 960px) {
+      .grid-3, .grid-2 { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      box-shadow: var(--shadow);
+    }
+    .card h3 {
+      margin: 0 0 8px;
+      font-size: 16px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .pill {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+    }
+    .pill-blue { background: var(--primary-soft); color: var(--primary); border-color: #b6e3ff; }
+    .pill-green { background: var(--success-soft); color: var(--success); border-color: #aceebb; }
+    .pill-warn { background: var(--warn-soft); color: var(--warn); border-color: #fae17d; }
+    .pill-red { background: var(--danger-soft); color: var(--danger); border-color: #ffcecb; }
+    .pill-purple { background: var(--purple-soft); color: var(--purple); border-color: #d8b9ff; }
+
+    ul.clean {
+      margin: 8px 0 0;
+      padding-left: 18px;
+      font-size: 13.5px;
+    }
+    ul.clean li { margin-bottom: 6px; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+      background: var(--surface);
+      border-radius: var(--radius);
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    th, td {
+      padding: 12px 14px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th {
+      background: var(--surface-2);
+      font-weight: 600;
+      color: var(--text);
+    }
+    tr:last-child td { border-bottom: none; }
+
+    /* Story Selector */
+    .story-switcher {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 18px;
+      flex-wrap: wrap;
+    }
+    .story-btn {
+      flex: 1;
+      min-width: 260px;
+      text-align: left;
+      background: var(--surface);
+      border: 2px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .story-btn:hover { border-color: #8c959f; }
+    .story-btn.active {
+      border-color: var(--primary);
+      background: #f6faff;
+    }
+    .story-btn .title { font-weight: 700; font-size: 15px; margin-bottom: 4px; }
+    .story-btn .sub { font-size: 12.5px; color: var(--muted); }
+
+    .timeline {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .timeline-step {
+      display: grid;
+      grid-template-columns: 160px 1fr 1fr;
+      gap: 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      box-shadow: var(--shadow);
+    }
+    @media (max-width: 900px) {
+      .timeline-step { grid-template-columns: 1fr; }
+    }
+    .step-badge {
+      font-weight: 700;
+      font-size: 13px;
+      color: var(--primary);
+    }
+    .step-box-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 4px;
+      letter-spacing: 0.4px;
+    }
+
+    /* Interactive App Prototype Mockup */
+    .app-shell {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 8px 24px rgba(31, 35, 40, 0.08);
+    }
+    .app-header {
+      background: #f6f8fa;
+      border-bottom: 1px solid var(--border);
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 13px;
+    }
+    .window-dots {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+    .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+    .dot.r { background: #ff5f56; }
+    .dot.y { background: #ffbd2e; }
+    .dot.g { background: #27c93f; }
+
+    .app-body {
+      display: grid;
+      grid-template-columns: 230px 1fr;
+      min-height: 540px;
+    }
+    @media (max-width: 900px) {
+      .app-body { grid-template-columns: 1fr; }
+    }
+    .app-sidebar {
+      background: #fafbfc;
+      border-right: 1px solid var(--border);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .stage-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 13px;
+      margin-bottom: 4px;
+      border: 1px solid transparent;
+    }
+    .stage-item:hover { background: #eef2f6; }
+    .stage-item.active {
+      background: var(--primary-soft);
+      border-color: #b6e3ff;
+      color: var(--primary);
+      font-weight: 600;
+    }
+    .stage-num {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #e1e6ec;
+      color: #444d56;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+    .stage-item.active .stage-num {
+      background: var(--primary);
+      color: #fff;
+    }
+    .stage-item.done .stage-num {
+      background: var(--success);
+      color: #fff;
+    }
+
+    .guard-box {
+      background: #f0f3f7;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      font-size: 12px;
+    }
+    .guard-box div { margin-bottom: 4px; }
+    .guard-box div:last-child { margin-bottom: 0; }
+
+    .app-main {
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .stage-view { display: none; }
+    .stage-view.active { display: block; }
+
+    .btn {
+      padding: 8px 14px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn:hover { background: var(--surface-2); }
+    .btn-primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+    .btn-primary:hover { background: #0550ae; }
+    .btn-success {
+      background: var(--success);
+      border-color: var(--success);
+      color: #fff;
+    }
+    .btn-success:hover { background: #116329; }
+
+    .split-2 {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 16px;
+    }
+    @media (max-width: 960px) {
+      .split-2 { grid-template-columns: 1fr; }
+    }
+
+    .code-box {
+      background: #0d1117;
+      color: #e6edf3;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+      padding: 12px 14px;
+      border-radius: 8px;
+      overflow-x: auto;
+      line-height: 1.5;
+    }
+    .diff-add { color: #7ee787; }
+    .diff-del { color: #ffa198; }
+    .diff-meta { color: #79c0ff; }
+
+    .chat-box {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      display: flex;
+      flex-direction: column;
+      height: 360px;
+      background: #fafbfc;
+    }
+    .chat-messages {
+      flex: 1;
+      padding: 12px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      font-size: 13px;
+    }
+    .msg {
+      padding: 9px 12px;
+      border-radius: 8px;
+      max-width: 90%;
+    }
+    .msg.ai {
+      background: #fff;
+      border: 1px solid var(--border);
+      align-self: flex-start;
+    }
+    .msg.user {
+      background: var(--primary-soft);
+      border: 1px solid #b6e3ff;
+      align-self: flex-end;
+    }
+    .chat-actions {
+      padding: 10px;
+      border-top: 1px solid var(--border);
+      background: #fff;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .chip {
+      font-size: 12px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      cursor: pointer;
+    }
+    .chip:hover { background: var(--primary-soft); border-color: #b6e3ff; }
+
+    .form-group { margin-bottom: 12px; }
+    .form-group label {
+      display: block;
+      font-size: 12.5px;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+    .form-control {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      font-size: 13px;
+      font-family: inherit;
+      background: #fff;
+    }
+
+    /* Architecture Layers */
+    .arch-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .arch-layer {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 5px solid var(--primary);
+      border-radius: var(--radius);
+      padding: 14px 18px;
+      box-shadow: var(--shadow);
+    }
+    .arch-layer.l1 { border-left-color: #0969da; }
+    .arch-layer.l2 { border-left-color: #8250df; }
+    .arch-layer.l3 { border-left-color: #1a7f37; }
+    .arch-layer.l4 { border-left-color: #bf8700; }
+    .arch-layer.l5 { border-left-color: #59636e; }
+    .arch-layer-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .arch-layer-head strong { font-size: 15px; }
+    .arch-nodes {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .arch-node {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 8px 12px;
+      font-size: 12.5px;
+      flex: 1;
+      min-width: 180px;
+    }
+    .arch-node b { display: block; margin-bottom: 2px; }
+    .arrow-down {
+      text-align: center;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-badge">acathere MVP</span>
+    <div>
+      <h1>可控编码工作流编排器 — 目标与原型对齐看板</h1>
+      <p>基于 codebuddy-agent-sdk · 先在 macOS 本机验证低漂移方法论，再演进跨平台客户端</p>
+    </div>
+  </div>
+  <nav class="nav-tabs" id="mainTabs">
+    <button class="nav-tab active" data-tab="goals">1. MVP 目标与边界</button>
+    <button class="nav-tab" data-tab="stories">2. 用户故事剧本</button>
+    <button class="nav-tab" data-tab="prototype">3. 可交互界面原型</button>
+    <button class="nav-tab" data-tab="arch">4. 系统分层架构图</button>
+  </nav>
+</header>
+
+<main class="container">
+
+  <!-- TAB 1: GOALS -->
+  <section class="tab-panel active" id="tab-goals">
+    <h2 class="section-title">为什么做这个 MVP？核心要验证什么？</h2>
+    <p class="section-desc">解决现有 AI 编码客户端“个人记忆污染、模型自由发挥、照猫画虎走样、非研发人员不敢用”四个核心问题。</p>
+
+    <div class="grid-3" style="margin-bottom: 20px;">
+      <div class="card">
+        <h3><span class="pill pill-blue">假设 1</span> 洁净隔离 = 多人结果一致</h3>
+        <p style="font-size:13.5px; color:var(--muted);">
+          关闭宿主用户/本地记忆（<code>setting_sources=None</code>）与历史落盘（<code>persist_session=False</code>），只注入仓库内通过链接定位 + Git 核验的规约。
+        </p>
+        <ul class="clean">
+          <li>不同成员、不同时间跑同一需求，输入上下文完全一致</li>
+          <li>不加载客户端冗长默认提示词，让模型专注代码事实</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <h3><span class="pill pill-green">假设 2</span> 骨架 + 填槽 = 照猫画虎不走样</h3>
+        <p style="font-size:13.5px; color:var(--muted);">
+          不再让大模型从零自由创建目录和类结构。先用确定性脚手架照着参考模块 A 生成骨架，子代理只做受限槽位填充。
+        </p>
+        <ul class="clean">
+          <li>多轮沟通只产出结构化方案（Plan IR），不带聊天废话进实施</li>
+          <li>实施后用 AST/签名比对 + Lint/单测作为硬闸门</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <h3><span class="pill pill-purple">假设 3</span> 引导式界面 = 业务人员也能安全用</h3>
+        <p style="font-size:13.5px; color:var(--muted);">
+          用本地轻量 GUI（NiceGUI）把终端命令、Prompt 拼装、路径拦截、Git 校验全部封装在后台。
+        </p>
+        <ul class="clean">
+          <li>业务人员只需“选模板 → 聊方案 → 点确认 → 看绿灯”</li>
+          <li>运行时 <code>PreToolUse</code> / <code>can_use_tool</code> 硬拦截越界写入</li>
+        </ul>
+      </div>
+    </div>
+
+    <h2 class="section-title" style="font-size:17px;">MVP 范围边界（第一把做什么 vs 暂缓做什么）</h2>
+    <table>
+      <thead>
+        <tr>
+          <th style="width:18%">能力维度</th>
+          <th style="width:41%">第一阶段 MVP（本机 macOS 立即做）</th>
+          <th style="width:41%">第二阶段演进（方法论验证通过后再做）</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><b>核心工作流</b></td>
+          <td><span class="pill pill-green">必做</span> 需求输入 → 只读调研出 Plan IR → 多轮微调 → 冻结方案 + 骨架生成 → 单实施子代理填槽 → 确定性闸门验收</td>
+          <td><span class="pill pill-warn">后续</span> 前后端多子代理并行实施（<code>git worktree</code> + 进程内 MCP 邮箱协同 + 联合契约测试）</td>
+        </tr>
+        <tr>
+          <td><b>规约与技能配置</b></td>
+          <td><span class="pill pill-green">必做</span> 链接形式定位项目内文件（实时生效）+ Git 基线/Dirty/Diff 状态核验 + 任务入队快照冻结</td>
+          <td><span class="pill pill-warn">后续</span> 团队规约版本市场、跨仓库共享规约模板库</td>
+        </tr>
+        <tr>
+          <td><b>代码检索增强</b></td>
+          <td><span class="pill pill-green">必做</span> 轻量 AST / Tree-sitter 骨架抽取与签名比对（零外部 JDK/Node 依赖，秒级启动）</td>
+          <td><span class="pill pill-warn">后续</span> 按项目常驻 Java <code>eclipse.jdt.ls</code> 与 Vue <code>vtsls</code> LSP 守护进程（含 <code>~/.cache</code> 索引持久化）</td>
+        </tr>
+        <tr>
+          <td><b>客户端与分发</b></td>
+          <td><span class="pill pill-green">必做</span> NiceGUI 本地工作台（支持独立窗口），在当前 macOS 环境跑通实验</td>
+          <td><span class="pill pill-warn">后续</span> 跨平台（Windows/macOS/Linux）分发打包（<code>uv tool</code> 或独立桌面安装包）</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- TAB 2: USER STORIES -->
+  <section class="tab-panel" id="tab-stories">
+    <h2 class="section-title">用户故事剧本：每一步“人做什么、系统做什么、看见什么”</h2>
+    <p class="section-desc">点击切换两个典型角色剧本，核对流程体验是否符合你的直觉。</p>
+
+    <div class="story-switcher">
+      <button class="story-btn active" data-story="biz">
+        <div class="title">剧本 A：业务人员（小王）— 照猫画虎新增模块</div>
+        <div class="sub">不懂终端与代码架构，参照「退款审批模块 A」新增「优惠券审批模块 B」</div>
+      </button>
+      <button class="story-btn" data-story="dev">
+        <div class="title">剧本 B：研发人员（老张 &amp; 小李）— 规约一致与并行协同</div>
+        <div class="sub">不同电脑跑同一需求结构零差异；以及后续前后端并行时的契约协同</div>
+      </button>
+    </div>
+
+    <div id="story-biz" class="timeline">
+      <div class="timeline-step">
+        <div>
+          <div class="step-badge">Step 1 · 选项目与核验规约</div>
+          <span class="pill pill-blue">配置与基线</span>
+        </div>
+        <div>
+          <div class="step-box-label">用户操作</div>
+          打开 acathere 窗口，选定项目目录。配置面板显示当前链接的规约文件均为 <span class="pill pill-green">Clean</span>（或提示某规约有本地未提交改动，可点看 Diff）。
+        </div>
+        <div>
+          <div class="step-box-label">系统后台行为</div>
+          校验软链/路径不越界、无断链；通过 <code>git status</code> / <code>git hash-object</code> 核验规约文件状态，不读取宿主个人 <code>~/.codebuddy</code> 记忆。
+        </div>
+      </div>
+
+      <div class="timeline-step">
+        <div>
+          <div class="step-badge">Step 2 · 填需求与选模板</div>
+          <span class="pill pill-blue">引导表单</span>
+        </div>
+        <div>
+          <div class="step-box-label">用户操作</div>
+          输入：“新增优惠券审批模块，超过 500 元需总监审批”，并在“参考模板模块”选中 <code>modules/refund_approval</code>（模块 A）。
+        </div>
+        <div>
+          <div class="step-box-label">系统后台行为</div>
+          创建任务账本记录；启动<strong>只读调研 Session</strong>（<code>permission_mode="plan"</code>），禁止任何写操作，提取模块 A 的结构事实并生成初版 Plan IR。
+        </div>
+      </div>
+
+      <div class="timeline-step">
+        <div>
+          <div class="step-badge">Step 3 · 多轮对话调方案</div>
+          <span class="pill pill-purple">方案收敛</span>
+        </div>
+        <div>
+          <div class="step-box-label">用户操作</div>
+          小王看到人话版方案卡和文件清单后说：“审批超时改成 48 小时，不要发短信通知。”确认无误后点击<strong>【确认并开始实施】</strong>。
+        </div>
+        <div>
+          <div class="step-box-label">系统后台行为</div>
+          多轮修改实时更新到结构化 <code>plan.json</code>。点击确认瞬间：<strong>深拷贝冻结 Plan IR + 规约快照</strong>，然后<strong>丢弃多轮聊天历史</strong>。
+        </div>
+      </div>
+
+      <div class="timeline-step">
+        <div>
+          <div class="step-badge">Step 4 · 骨架生成 + 填槽实施</div>
+          <span class="pill pill-green">低漂移关键</span>
+        </div>
+        <div>
+          <div class="step-box-label">用户操作</div>
+          小王无需干预，在界面看进度条：骨架生成完成 → 实施代理编写中 → 实时显示修改文件数与越界拦截次数（0）。
+        </div>
+        <div>
+          <div class="step-box-label">系统后台行为</div>
+          ① 脚本先按模块 A 确定性生成模块 B 目录、文件与类/函数签名骨架；<br/>
+          ② 启动<strong>全新独立 Session</strong>（只注冻结 IR + 骨架 + 规约），只允许改 <code>modules/coupon_approval/</code> 白名单路径。
+        </div>
+      </div>
+
+      <div class="timeline-step">
+        <div>
+          <div class="step-badge">Step 5 · 硬闸门验收交付</div>
+          <span class="pill pill-green">可判定结束</span>
+        </div>
+        <div>
+          <div class="step-box-label">用户操作</div>
+          界面亮起三个绿灯（结构同构 ✔ / 规约 Lint ✔ / 单测 ✔），小王点开简洁回执和 Diff 确认，转交研发合入。
+        </div>
+        <div>
+          <div class="step-box-label">系统后台行为</div>
+          脚本比对模块 B 与模块 A 的 AST 签名一致性、跑静态检查与单测；不过则把机器报错打回重试；<strong>绝不自动 git commit/push</strong>。
+        </div>
+      </div>
+    </div>
+
+    <div id="story-dev" class="timeline" style="display:none;">
+      <div class="timeline-step">
+        <div>
+          <div class="step-badge">场景 1 · 多人同输入一致</div>
+          <span class="pill pill-blue">环境隔离</span>
+        </div>
+        <div>
+          <div class="step-box-label">老张（Mac）与小李（Win/Mac）</div>
+          两人在各自电脑上加载同一项目与同一需求，得到高度一致的目录结构、命名规范与实现代码。
+        </div>
+        <div>
+          <div class="step-box-label">为什么能做到？</div>
+          SDK 强制 <code>setting_sources=None</code> 屏蔽两人各自的全局记忆与自定义提示词；编译器按同一套版本化规约与 Plan IR 装配上下文。
+        </div>
+      </div>
+
+      <div class="timeline-step">
+        <div>
+          <div class="step-badge">场景 2 · 前后端并行（Phase 2）</div>
+          <span class="pill pill-purple">契约 + 邮箱</span>
+        </div>
+        <div>
+          <div class="step-box-label">并行开发需求</div>
+          一个需求同时改 Java/BOE 后端与 Vue 前端。方案阶段先锁定一份只读接口契约 <code>openapi.yaml</code>。
+        </div>
+        <div>
+          <div class="step-box-label">系统如何防止冲突与瞎聊？</div>
+          ① 两个 <code>CodeBuddySDKClient</code> 分别在独立 <code>git worktree</code> 与目录白名单并行实施；<br/>
+          ② 双方不直接自由对话，而是通过编排器提供的<strong>进程内 MCP 邮箱</strong>上报阻塞或申请契约变更。
+        </div>
+      </div>
+
+      <div class="timeline-step">
+        <div>
+          <div class="step-badge">场景 3 · Java/SAP 代码检索</div>
+          <span class="pill pill-warn">LSP 扩展</span>
+        </div>
+        <div>
+          <div class="step-box-label">大型企业 Java 仓库</div>
+          存在大量 SAP SDK / 内部二方库依赖，纯 grep 容易漏掉继承链与接口实现。
+        </div>
+        <div>
+          <div class="step-box-label">LSP 守护进程接入</div>
+          按项目常驻 <code>eclipse.jdt.ls</code>（缓存 <code>-data</code> 索引），调研前预提取符号图，实施中通过 MCP 查定义与编译诊断。
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 3: INTERACTIVE PROTOTYPE -->
+  <section class="tab-panel" id="tab-prototype">
+    <h2 class="section-title">可交互 MVP 界面原型（点击左侧步骤体验完整流程）</h2>
+    <p class="section-desc">这是未来 NiceGUI 本地窗口的真实布局模拟：把复杂技术细节关在后台，只把“配置信任度、方案对齐、安全边界、验收绿灯”露给用户。</p>
+
+    <div class="app-shell">
+      <div class="app-header">
+        <div style="display:flex; align-items:center; gap:12px;">
+          <div class="window-dots"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span></div>
+          <strong>acathere 本地工作台 (MVP)</strong>
+          <span style="color:var(--muted);">当前项目: <code>~/workspace/enterprise-admin</code></span>
+        </div>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <span class="pill pill-green">环境隔离: 已屏蔽宿主记忆</span>
+          <span class="pill pill-blue">SDK: codebuddy-agent-sdk</span>
+        </div>
+      </div>
+
+      <div class="app-body">
+        <aside class="app-sidebar">
+          <div>
+            <div style="font-size:11px; font-weight:700; color:var(--muted); margin-bottom:8px; padding-left:4px;">工作流阶段（点击切换）</div>
+            <div class="stage-item active" data-stage="1"><span class="stage-num">1</span> 规约链接与 Git 核验</div>
+            <div class="stage-item" data-stage="2"><span class="stage-num">2</span> 需求与模板选择</div>
+            <div class="stage-item" data-stage="3"><span class="stage-num">3</span> 方案对齐与冻结</div>
+            <div class="stage-item" data-stage="4"><span class="stage-num">4</span> 骨架实施与闸门</div>
+            <div class="stage-item" data-stage="5"><span class="stage-num">5</span> 简洁回执与 Diff</div>
+          </div>
+
+          <div class="guard-box">
+            <div style="font-weight:700; margin-bottom:6px;">运行时安全边界</div>
+            <div>🔒 <b>全局记忆:</b> 已禁用</div>
+            <div>👁 <b>只读参考:</b> <code>modules/refund</code></div>
+            <div>✏️ <b>可写白名单:</b> <code>modules/coupon</code></div>
+            <div>🚫 <b>自动提交:</b> 禁止</div>
+          </div>
+        </aside>
+
+        <section class="app-main">
+          <!-- Stage 1 -->
+          <div class="stage-view active" id="stage-1">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+              <div>
+                <h3 style="margin:0;">1. 项目规约与技能配置（链接定位 + Git 核验）</h3>
+                <p style="margin:2px 0 0; font-size:13px; color:var(--muted);">以链接形式引用项目原文件，修改原文件即时生效；通过 Git 核验让你对当前规则心里有底。</p>
+              </div>
+              <button class="btn btn-primary" onclick="goStage(2)">下一步：输入需求 →</button>
+            </div>
+
+            <table>
+              <thead>
+                <tr>
+                  <th>资产类型</th>
+                  <th>链接路径（项目相对路径）</th>
+                  <th>Git 核验状态（对比基线 <code>a8f31c2</code>）</th>
+                  <th>操作</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><b>开发规约</b></td>
+                  <td><code>.codebuddy/rules/java-service.md</code></td>
+                  <td><span class="pill pill-green">Clean</span> 与基线一致</td>
+                  <td><button class="btn" style="padding:4px 10px; font-size:12px;" onclick="toggleDiffBox('none')">查看内容</button></td>
+                </tr>
+                <tr>
+                  <td><b>业务技能</b></td>
+                  <td><code>.codebuddy/skills/approval-flow/SKILL.md</code></td>
+                  <td><span class="pill pill-warn">Dirty (工作区未提交)</span> 改了 3 行</td>
+                  <td><button class="btn" style="padding:4px 10px; font-size:12px;" onclick="toggleDiffBox('dirty')">核验 Diff</button></td>
+                </tr>
+                <tr>
+                  <td><b>架构约束</b></td>
+                  <td><code>docs/architecture-boundaries.md</code></td>
+                  <td><span class="pill pill-purple">Committed Ahead</span> 基线后有 1 次提交</td>
+                  <td><button class="btn" style="padding:4px 10px; font-size:12px;" onclick="toggleDiffBox('ahead')">重新锁定基线</button></td>
+                </tr>
+              </tbody>
+            </table>
+
+            <div id="gitDiffPreview" style="margin-top:12px; display:none;">
+              <div style="font-size:12.5px; font-weight:600; margin-bottom:6px;" id="gitDiffTitle">Git 变更核验详情</div>
+              <div class="code-box" id="gitDiffCode"></div>
+            </div>
+          </div>
+
+          <!-- Stage 2 -->
+          <div class="stage-view" id="stage-2">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+              <div>
+                <h3 style="margin:0;">2. 输入开发需求 &amp; 指定“照猫画虎”参考模板</h3>
+                <p style="margin:2px 0 0; font-size:13px; color:var(--muted);">无需编写任何 Prompt，系统将先以只读权限调研现状并生成结构化方案。</p>
+              </div>
+              <button class="btn btn-primary" onclick="goStage(3)">派发只读调研 →</button>
+            </div>
+
+            <div class="grid-2">
+              <div>
+                <div class="form-group">
+                  <label>本次要完成的需求（自然语言描述）</label>
+                  <textarea class="form-control" rows="4">新增「优惠券审批」模块，审批流程与「退款审批」基本一致：支持提交审批、审批通过/驳回、记录审批日志；区别是金额超过 500 元需要总监审批。</textarea>
+                </div>
+                <div class="form-group">
+                  <label>代码检索方式（MVP 默认轻量 AST）</label>
+                  <select class="form-control">
+                    <option selected>Tree-sitter 轻量符号抽取（内置，零外部依赖）</option>
+                    <option>Java LSP 守护进程（eclipse.jdt.ls，需项目已 mvn compile）</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <div class="form-group">
+                  <label>参考模板模块（照猫画虎基准 A）</label>
+                  <select class="form-control">
+                    <option selected>modules/refund_approval（退款审批模块）</option>
+                    <option>modules/order_export（订单导出模块）</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label>允许新建/修改的目标目录（运行时硬白名单）</label>
+                  <input class="form-control" value="modules/coupon_approval/" />
+                </div>
+                <div class="form-group">
+                  <label>严禁触碰的目录</label>
+                  <input class="form-control" value="core/auth/, core/payment/, pom.xml" />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Stage 3 -->
+          <div class="stage-view" id="stage-3">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+              <div>
+                <h3 style="margin:0;">3. 多轮方案对齐（Plan IR）</h3>
+                <p style="margin:2px 0 0; font-size:13px; color:var(--muted);">右侧聊天仅用于微调左侧结构化方案；确认后方案将冻结，聊天历史会被丢弃。</p>
+              </div>
+              <button class="btn btn-success" onclick="goStage(4)">✔ 确认并冻结方案，开始实施</button>
+            </div>
+
+            <div class="split-2">
+              <div class="card" style="box-shadow:none; background:#fafbfc;">
+                <h3 style="font-size:14.5px; margin-bottom:10px;">
+                  结构化方案卡片 (Plan IR)
+                  <span class="pill pill-blue" id="irVersion">v1.0 草稿</span>
+                </h3>
+                <div style="font-size:12.5px; margin-bottom:8px;">
+                  <b>参考基准：</b> <code>modules/refund_approval</code>（已抽取 3 个文件、7 个方法签名）
+                </div>
+                <div style="font-size:12.5px; margin-bottom:8px;">
+                  <b>确定性将生成的骨架文件：</b>
+                  <ul class="clean" style="margin-top:4px;">
+                    <li><code>modules/coupon_approval/controller.py</code>（仅填路由参数校验槽位）</li>
+                    <li><code>modules/coupon_approval/service.py</code>（仅填审批阈值逻辑槽位）</li>
+                    <li><code>modules/coupon_approval/schema.py</code>（按模块 A 结构同构生成）</li>
+                  </ul>
+                </div>
+                <div style="font-size:12.5px; margin-bottom:8px;">
+                  <b>当前业务参数约束：</b>
+                  <div class="code-box" id="irParamsBox" style="margin-top:4px;">{
+  "approval_threshold": 500,
+  "high_level_role": "director",
+  "timeout_hours": 24,
+  "notify_sms": true
+}</div>
+                </div>
+                <div style="font-size:12px; color:var(--danger);">
+                  <b>硬禁改区：</b> <code>core/auth/</code>, <code>core/payment/</code>, <code>modules/refund_approval/</code>
+                </div>
+              </div>
+
+              <div class="chat-box">
+                <div class="chat-messages" id="planChatMessages">
+                  <div class="msg ai">
+                    已完成对 <code>modules/refund_approval</code> 的只读调研，并按你的规约生成左侧 3 个目标文件的骨架方案。请确认业务规则是否需要微调？
+                  </div>
+                </div>
+                <div class="chat-actions">
+                  <span style="font-size:11.5px; color:var(--muted); width:100%;">点一下模拟多轮调整：</span>
+                  <button class="chip" onclick="simulatePlanEdit('timeout')">“超时改成 48 小时，不要发短信”</button>
+                  <button class="chip" onclick="simulatePlanEdit('threshold')">“阈值改成 1000 元”</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Stage 4 -->
+          <div class="stage-view" id="stage-4">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+              <div>
+                <h3 style="margin:0;">4. 实施执行与确定性硬闸门</h3>
+                <p style="margin:2px 0 0; font-size:13px; color:var(--muted);">已丢弃阶段 3 聊天历史，正在全新独立 Session 中按冻结快照实施并自动验收。</p>
+              </div>
+              <button class="btn btn-primary" onclick="goStage(5)">查看交付回执 →</button>
+            </div>
+
+            <div class="grid-2">
+              <div class="card" style="box-shadow:none;">
+                <h3>执行流水线（状态机驱动）</h3>
+                <ul class="clean">
+                  <li><span class="pill pill-green">✔ 完成</span> <b>冻结快照</b>：已锁定 Plan IR 与 2 份规约哈希</li>
+                  <li><span class="pill pill-green">✔ 完成</span> <b>确定性骨架生成</b>：已照模块 A 生成 3 个文件与全部类/方法签名</li>
+                  <li><span class="pill pill-green">✔ 完成</span> <b>独立 Session 填槽</b>：子代理仅填充 4 处业务槽位（耗时 18s）</li>
+                  <li><span class="pill pill-green">✔ 通过</span> <b>闸门 1 · AST 同构检查</b>：与模块 A 目录/导出/签名 100% 一致</li>
+                  <li><span class="pill pill-green">✔ 通过</span> <b>闸门 2 · 规约 Lint 检查</b>：0 违反项目规约项</li>
+                  <li><span class="pill pill-green">✔ 通过</span> <b>闸门 3 · 单元测试</b>：新增 4 条用例全部通过</li>
+                </ul>
+              </div>
+              <div class="card" style="box-shadow:none;">
+                <h3>运行时边界审计日志（PreToolUse Hook）</h3>
+                <div class="code-box" style="height:215px; overflow-y:auto;">
+<span class="diff-meta">[19:42:01]</span> 校验 write_target: modules/coupon_approval/service.py -> <span class="diff-add">ALLOW (命中白名单)</span>
+<span class="diff-meta">[19:42:06]</span> 校验 write_target: modules/coupon_approval/controller.py -> <span class="diff-add">ALLOW (命中白名单)</span>
+<span class="diff-meta">[19:42:10]</span> 代理尝试修改: core/auth/permission.py -> <span class="diff-del">DENY (越界写入已拦截)</span>
+<span class="diff-meta">[19:42:12]</span> 代理改用允许方案: 在 coupon_approval 内部配置权限装饰器 -> <span class="diff-add">ALLOW</span>
+<span class="diff-meta">[19:42:18]</span> 运行闸门脚本: scripts/check_conformance.py -> <span class="diff-add">EXIT 0 (PASS)</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Stage 5 -->
+          <div class="stage-view" id="stage-5">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+              <div>
+                <h3 style="margin:0;">5. 交付回执与改动预览</h3>
+                <p style="margin:2px 0 0; font-size:13px; color:var(--muted);">原始长日志已落盘归档，界面仅呈现结构化结论与核心 Diff；未自动提交 Git。</p>
+              </div>
+              <button class="btn" onclick="goStage(1)">回到第 1 步</button>
+            </div>
+
+            <div class="grid-2">
+              <div class="card" style="box-shadow:none; background:#f6ffed; border-color:#aceebb;">
+                <h3>结构化任务回执（Receipt）</h3>
+                <ul class="clean">
+                  <li><b>任务状态：</b> <span class="pill pill-green">done（全部闸门通过）</span></li>
+                  <li><b>新增文件：</b> 3 个（严格同构于 <code>modules/refund_approval</code>）</li>
+                  <li><b>越界拦截：</b> 1 次（尝试改动 <code>core/auth/permission.py</code> 已被硬拦截）</li>
+                  <li><b>规约快照：</b> <code>java-service.md (a8f31c2)</code> + <code>approval-flow (dirty-snap)</code></li>
+                  <li><b>Git 状态：</b> 仅保存在本地工作区，等待人工 Review 后提交</li>
+                </ul>
+              </div>
+              <div class="code-box">
+<span class="diff-meta">--- a/modules/coupon_approval/service.py (骨架槽位)</span>
+<span class="diff-meta">+++ b/modules/coupon_approval/service.py (实施后)</span>
+ def submit_coupon_approval(amount: int, applicant: str):
+<span class="diff-del">-    # TODO: [SLOT:approval_rule]</span>
+<span class="diff-add">+    approver_role = "director" if amount > 500 else "manager"</span>
+<span class="diff-add">+    return create_approval_ticket(</span>
+<span class="diff-add">+        biz_type="coupon", role=approver_role,</span>
+<span class="diff-add">+        timeout_hours=48, notify_sms=False</span>
+<span class="diff-add">+    )</span>
+              </div>
+            </div>
+          </div>
+
+        </section>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 4: ARCHITECTURE -->
+  <section class="tab-panel" id="tab-arch">
+    <h2 class="section-title">系统分层架构图（为什么能做到可控、可复现、应用又小）</h2>
+    <p class="section-desc">每一层职责清晰切分：UI 层只管交互，编排层管状态与账本，SDK 适配层管隔离，LSP 按需插拔。</p>
+
+    <div class="arch-stack">
+      <div class="arch-layer l1">
+        <div class="arch-layer-head">
+          <strong>1. 表现与交互层（NiceGUI 本地工作台）</strong>
+          <span class="pill pill-blue">面向业务人员 &amp; 研发 · 零终端门槛</span>
+        </div>
+        <div class="arch-nodes">
+          <div class="arch-node"><b>规约链接与 Git 核验面板</b>展示 Clean / Dirty / Ahead 与一键 Diff</div>
+          <div class="arch-node"><b>引导式需求 &amp; 模板选择</b>选定基准模块 A 与允许改动范围</div>
+          <div class="arch-node"><b>Plan IR 方案对齐工作区</b>多轮对话调结构化方案 + 冻结按钮</div>
+          <div class="arch-node"><b>进度灯与回执预览</b>只看状态、闸门绿灯与最终 Diff</div>
+        </div>
+      </div>
+
+      <div class="arrow-down">↓ 仅通过状态指令与账本查询通信（UI 不含任何业务逻辑）</div>
+
+      <div class="arch-layer l2">
+        <div class="arch-layer-head">
+          <strong>2. 编排状态机 &amp; 持久化账本（核心控制面）</strong>
+          <span class="pill pill-purple">应用掌握调度权 · 模型不拥有调度权</span>
+        </div>
+        <div class="arch-nodes">
+          <div class="arch-node"><b>确定性状态机</b><code>queued → planning → frozen → running → gated → done</code></div>
+          <div class="arch-node"><b>不可变账本（Ledger）</b>保存入队快照、Git 哈希、节点状态与小回执</div>
+          <div class="arch-node"><b>确定性骨架生成器</b>根据参考模块 A 先生成目录、文件与函数签名槽位</div>
+          <div class="arch-node"><b>出口硬闸门</b>AST 同构校验 + Lint + 单元测试（不通过打回）</div>
+        </div>
+      </div>
+
+      <div class="arrow-down">↓ 上下文编译器：把「冻结快照 + 当前节点 + 槽位」编译成受控 SDK 参数</div>
+
+      <div class="arch-layer l3">
+        <div class="arch-layer-head">
+          <strong>3. SDK 适配与运行时隔离层（<code>codebuddy-agent-sdk</code>）</strong>
+          <span class="pill pill-green">一节点一 Session · 屏蔽个人记忆</span>
+        </div>
+        <div class="arch-nodes">
+          <div class="arch-node"><b>上下文洁净基线</b><code>setting_sources=None</code> + <code>persist_session=False</code> + 极简 <code>system_prompt</code></div>
+          <div class="arch-node"><b>运行时路径硬拦截</b><code>PreToolUse</code> + <code>can_use_tool</code> 解析真实物理路径防越界</div>
+          <div class="arch-node"><b>进程内 MCP 邮箱（Phase 2）</b><code>create_sdk_mcp_server</code> 中介并行前后端协同</div>
+          <div class="arch-node"><b>环境变量白名单</b>只透传必要认证变量，隔离宿主环境</div>
+        </div>
+      </div>
+
+      <div class="arrow-down">↓ 代码事实读取（轻量优先，按需增强）</div>
+
+      <div class="arch-layer l4">
+        <div class="arch-layer-head">
+          <strong>4. 代码事实与语义引擎层（可插拔，不撑大安装包）</strong>
+          <span class="pill pill-warn">MVP 内置 Tree-sitter · 后续插拔 Java/Vue LSP</span>
+        </div>
+        <div class="arch-nodes">
+          <div class="arch-node"><b>MVP 内置 · Tree-sitter</b>几 MB 原生 wheel，零 JDK 依赖，负责骨架抽取与同构校验</div>
+          <div class="arch-node"><b>Java/SAP/BOE · eclipse.jdt.ls</b>复用本机或按需缓存，按项目常驻守护进程 + 持久化索引</div>
+          <div class="arch-node"><b>前端 · vtsls + vue_ls</b>解析 Vue 3 / TypeScript 跨文件类型与引用</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<script>
+  // Main Navigation Tabs
+  document.querySelectorAll('#mainTabs .nav-tab').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#mainTabs .nav-tab').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+    });
+  });
+
+  // Story Switcher
+  document.querySelectorAll('.story-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.story-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const s = btn.dataset.story;
+      document.getElementById('story-biz').style.display = s === 'biz' ? 'flex' : 'none';
+      document.getElementById('story-dev').style.display = s === 'dev' ? 'flex' : 'none';
+    });
+  });
+
+  // Interactive App Prototype Stage Switcher
+  function goStage(n) {
+    document.querySelectorAll('.stage-item').forEach(item => {
+      const idx = Number(item.dataset.stage);
+      item.classList.remove('active', 'done');
+      if (idx === n) item.classList.add('active');
+      else if (idx < n) item.classList.add('done');
+    });
+    document.querySelectorAll('.stage-view').forEach(v => v.classList.remove('active'));
+    document.getElementById('stage-' + n).classList.add('active');
+  }
+
+  document.querySelectorAll('.stage-item').forEach(item => {
+    item.addEventListener('click', () => goStage(Number(item.dataset.stage)));
+  });
+
+  // Git Diff Preview in Stage 1
+  function toggleDiffBox(mode) {
+    const box = document.getElementById('gitDiffPreview');
+    const title = document.getElementById('gitDiffTitle');
+    const code = document.getElementById('gitDiffCode');
+    box.style.display = 'block';
+    if (mode === 'dirty') {
+      title.textContent = 'git diff a8f31c2 -- .codebuddy/skills/approval-flow/SKILL.md';
+      code.innerHTML = `<span class="diff-meta">@@ -12,4 +12,5 @@</span>\n 1. 所有审批操作必须写入审计日志表\n<span class="diff-del">-2. 默认审批超时为 24 小时</span>\n<span class="diff-add">+2. 默认审批超时支持在 Plan IR 中配置（24h 或 48h）</span>\n<span class="diff-add">+3. 禁止跳过前置校验直接落库</span>`;
+    } else if (mode === 'ahead') {
+      title.textContent = 'git log a8f31c2..HEAD --oneline -- docs/architecture-boundaries.md';
+      code.innerHTML = `<span class="diff-meta">c94e210</span> docs: 新增严禁业务模块直接依赖 core/auth 的边界规则\n<span style="color:#8b949e;">提示：点击确认后可将本机基线更新至 c94e210，任务运行期将按新版本冻结。</span>`;
+    } else {
+      title.textContent = '.codebuddy/rules/java-service.md（Clean · 与基线 a8f31c2 一致）';
+      code.innerHTML = `# Java / SAP Service 规约\n- Controller 层严禁直接注入 Repository\n- 所有对外 DTO 必须位于 schema 包内\n- 异常统一包装为 BizException`;
+    }
+  }
+
+  // Interactive Plan Refinement in Stage 3
+  let currentParams = {
+    approval_threshold: 500,
+    high_level_role: "director",
+    timeout_hours: 24,
+    notify_sms: true
+  };
+  let editCount = 0;
+
+  function simulatePlanEdit(type) {
+    editCount += 1;
+    const chat = document.getElementById('planChatMessages');
+    const userMsg = document.createElement('div');
+    userMsg.className = 'msg user';
+    const aiMsg = document.createElement('div');
+    aiMsg.className = 'msg ai';
+
+    if (type === 'timeout') {
+      userMsg.textContent = '审批超时改成 48 小时，不要发短信通知。';
+      currentParams.timeout_hours = 48;
+      currentParams.notify_sms = false;
+      aiMsg.textContent = '已更新左侧 Plan IR：timeout_hours 改为 48，notify_sms 改为 false。文件骨架结构保持不变。';
+    } else {
+      userMsg.textContent = '总监审批阈值改成 1000 元。';
+      currentParams.approval_threshold = 1000;
+      aiMsg.textContent = '已更新左侧 Plan IR：approval_threshold 改为 1000。';
+    }
+
+    chat.appendChild(userMsg);
+    chat.appendChild(aiMsg);
+    chat.scrollTop = chat.scrollHeight;
+
+    document.getElementById('irVersion').textContent = `v1.${editCount} 已微调`;
+    document.getElementById('irParamsBox').textContent = JSON.stringify(currentParams, null, 2);
+  }
+</script>
+</body>
+</html>

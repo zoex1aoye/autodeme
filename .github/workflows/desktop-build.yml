@@ -1,0 +1,163 @@
+name: Desktop Build (Phase 1)
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  build-windows:
+    name: Windows x64 (PyInstaller onedir)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e . "pywebview>=5.3" "pyinstaller>=6.11"
+
+      - name: Build desktop client (onedir + Inno Setup .exe)
+        shell: pwsh
+        run: |
+          $ver = python -c "import tomllib; print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])"
+          if ("${{ github.ref }}" -like "refs/tags/v*") {
+            $ver = "${{ github.ref_name }}".TrimStart("v")
+          }
+          python -m PyInstaller packaging/autodeme.spec --clean --noconfirm
+          if (-not (Test-Path "dist/autodeme/autodeme.exe")) {
+            throw "Missing dist/autodeme/autodeme.exe"
+          }
+          if (Get-Command iscc -ErrorAction SilentlyContinue) {
+            iscc "/DMyAppVersion=$ver" packaging/installer.iss
+          } elseif (Test-Path "C:\Program Files (x86)\Inno Setup 6\ISCC.exe") {
+            & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DMyAppVersion=$ver" packaging/installer.iss
+          } else {
+            throw "Inno Setup (ISCC.exe) not found"
+          }
+          if (-not (Test-Path "dist/autodeme-$ver-Setup-x64.exe")) {
+            throw "Missing dist/autodeme-$ver-Setup-x64.exe"
+          }
+
+      - name: Upload Windows artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: autodeme-windows-x64
+          path: dist/autodeme-*-Setup-x64.exe
+          retention-days: 14
+
+  build-linux-wsl-bundle:
+    name: Linux x64 WSL Offline Bundle (wheels tar.gz)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build Linux x64 WSL offline wheel bundle
+        shell: bash
+        run: |
+          PKG_VER=$(python -c "import tomllib; print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])")
+          if [[ "${{ github.ref }}" == refs/tags/v* ]]; then
+            PKG_VER="${GITHUB_REF_NAME#v}"
+          fi
+          python -m pip install --upgrade pip
+          mkdir -p dist wsl_wheels
+          python -m pip wheel --wheel-dir wsl_wheels .
+          tar -czf "dist/autodeme-wsl-bundle-${PKG_VER}-linux-x64.tar.gz" -C wsl_wheels .
+          ls -lh "dist/autodeme-wsl-bundle-${PKG_VER}-linux-x64.tar.gz"
+
+      - name: Upload Linux WSL bundle artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: autodeme-wsl-bundle-linux-x64
+          path: dist/autodeme-wsl-bundle-*-linux-x64.tar.gz
+          retention-days: 14
+
+  build-linux-desktop:
+    name: Linux x64 Desktop (PyInstaller onedir)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install build dependencies
+        shell: bash
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e . "pyinstaller>=6.11"
+
+      - name: Build Linux desktop client (onedir + .deb)
+        shell: bash
+        run: |
+          PKG_VER=$(python -c "import tomllib; print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])")
+          if [[ "${{ github.ref }}" == refs/tags/v* ]]; then
+            PKG_VER="${GITHUB_REF_NAME#v}"
+          fi
+          python -m PyInstaller packaging/autodeme.spec --clean --noconfirm
+          test -f dist/autodeme/autodeme
+          bash packaging/build_deb.sh "${PKG_VER}"
+          ls -lh "dist/autodeme_${PKG_VER}_amd64.deb"
+
+      - name: Upload Linux desktop artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: autodeme-linux-x64
+          path: dist/autodeme_*_amd64.deb
+          retention-days: 14
+
+  release:
+    name: Publish GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs:
+      - build-windows
+      - build-linux-wsl-bundle
+      - build-linux-desktop
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download all build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: List release assets
+        shell: bash
+        run: ls -lh release-assets
+
+      - name: Create GitHub Release and upload assets
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          body: |
+            ### 安装包说明
+            - **Windows 桌面端**：`autodeme-<version>-Setup-x64.exe`（免管理员安装，支持本机原生或一键切换 WSL2 后端）
+            - **Linux 桌面端（Debian/Ubuntu）**：`autodeme_<version>_amd64.deb`
+            - **WSL2 离线运行时包（内网可选）**：`autodeme-wsl-bundle-<version>-linux-x64.tar.gz`
+
+            ### 大陆网络加速下载（GH-Proxy）
+            如果直连 GitHub Release 下载较慢，可将任意安装包下载链接前缀加上可用的 GH-Proxy 加速域名：
+            ```text
+            https://<gh-proxy-域名>/https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/<文件名>
+            ```
+            例如（常用镜像，按实际可用性选择）：`https://ghfast.top/`、`https://gh-proxy.com/`。
+          files: |
+            release-assets/autodeme-*-Setup-x64.exe
+            release-assets/autodeme-wsl-bundle-*-linux-x64.tar.gz
+            release-assets/autodeme_*_amd64.deb
