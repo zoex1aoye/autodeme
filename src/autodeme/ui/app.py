@@ -216,11 +216,19 @@ def build_ui(
             on_toggle_details=toggle_details_drawer,
         )
 
+        # 左侧多项目 + 多并行会话导航栏
+        left_drawer = (
+            ui.left_drawer(value=True, bordered=True).props("width=300").classes("bg-grey-1")
+        )
+
         # 顶部导航栏
         with ui.header(elevated=False).classes(
             "bg-white text-grey-9 border-b items-center justify-between q-px-md"
         ):
             with ui.row().classes("items-center gap-2"):
+                ui.button(icon="menu", on_click=left_drawer.toggle).props(
+                    "flat round dense color=grey-8"
+                ).tooltip("展开 / 收起项目侧栏")
                 ui.icon("auto_awesome_motion", color="primary", size="24px")
                 ui.label("autodeme").classes("text-h6 font-bold tracking-tight")
                 ui.badge("确定性工作流编排台", color="blue-1", text_color="primary")
@@ -246,8 +254,7 @@ def build_ui(
                     on_click=_open_global_settings,
                 ).props("flat dense color=primary")
 
-        # 左侧多项目 + 多并行会话导航栏
-        with ui.left_drawer(value=True, bordered=True).props("width=300").classes("bg-grey-1"):
+        with left_drawer:
             sidebar_panel.mount()
 
         # 右侧工程细节抽屉内容

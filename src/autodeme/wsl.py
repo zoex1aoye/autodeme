@@ -89,8 +89,11 @@ def decode_wsl_output(raw: bytes) -> str:
     return raw.decode("utf-8", errors="ignore").lstrip("\ufeff")
 
 
+_SKIP_WSL_DISTROS = frozenset({"docker-desktop", "docker-desktop-data"})
+
+
 def detect_wsl_distros() -> list[str]:
-    """在 Windows 上枚举已安装的 WSL 发行版名称；非 Windows 返回空列表。"""
+    """在 Windows 上枚举已安装的可用 WSL 发行版名称；自动过滤 docker-desktop 内部发行版。"""
     if not sys.platform.startswith("win"):
         return []
     try:
@@ -108,7 +111,7 @@ def detect_wsl_distros() -> list[str]:
     distros: list[str] = []
     for line in text.splitlines():
         name = line.replace("\x00", "").strip()
-        if name and name not in distros:
+        if name and name.lower() not in _SKIP_WSL_DISTROS and name not in distros:
             distros.append(name)
     return distros
 
@@ -154,6 +157,30 @@ def windows_to_wsl_path(win_path: str) -> str:
     return raw.replace("\\", "/")
 
 
+_WSL_FIND_PYTHON_SNIPPET = """
+PATH="$HOME/.local/bin:$HOME/.pyenv/shims:/home/linuxbrew/.linuxbrew/bin:$PATH"
+PATH="$HOME/miniconda3/bin:$HOME/anaconda3/bin:/usr/local/bin:/usr/bin:/bin:$PATH"
+export PATH
+PY=""
+PY_VER=""
+PY_OK=0
+HAS_VENV=0
+for cand in python3.14 python3.13 python3.12 python3.11 python3.10 python3 python; do
+  BIN=$(command -v "$cand" 2>/dev/null || true)
+  case "$BIN" in ""|/mnt/*) continue;; esac
+  if [ ! -x "$BIN" ]; then continue; fi
+  if "$BIN" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)' 2>/dev/null; then
+    PY="$BIN"
+    PY_VER=$("$BIN" -c 'import sys; print(".".join(map(str, sys.version_info[:3])))' \\
+      2>/dev/null || true)
+    PY_OK=1
+    HAS_VENV=$("$BIN" -c 'import venv; print(1)' 2>/dev/null || echo 0)
+    break
+  fi
+done
+""".strip()
+
+
 @dataclass
 class WslEnvStatus:
     """WSL 发行版运行环境探测结果。"""
@@ -161,6 +188,7 @@ class WslEnvStatus:
     distro: str
     python_ok: bool = False
     python_version: str = ""
+    python_path: str = ""
     has_venv_module: bool = False
     has_git: bool = False
     autodeme_path: str = ""
@@ -179,19 +207,24 @@ def parse_wsl_probe_output(distro: str, text: str) -> WslEnvStatus:
             k, v = line.split("=", 1)
             kv[k.strip()] = v.strip()
     py_ver = kv.get("PY_VER", "")
+    py_path = kv.get("PY_PATH", "")
     py_ok = kv.get("PY_OK", "0") == "1"
     has_venv = kv.get("HAS_VENV", "0") == "1"
     has_git = kv.get("HAS_GIT", "0") == "1"
     ad_path = kv.get("AUTODEME_PATH", "")
     err = ""
     if not py_ok:
-        err = "WSL 内未找到 Python 3.10+，请先安装 Python 3.10 或更高版本。"
+        err = (
+            "WSL 内未找到 Python 3.10+"
+            "（注意：Windows 本机安装的 Python 不会直接共享给 WSL，需在 WSL 内安装）。"
+        )
     elif not ad_path and not has_venv:
         err = "缺少 python3-venv 模块，请先在 WSL 内安装 python3-venv。"
     return WslEnvStatus(
         distro=distro,
         python_ok=py_ok,
         python_version=py_ver,
+        python_path=py_path,
         has_venv_module=has_venv,
         has_git=has_git,
         autodeme_path=ad_path,
@@ -204,28 +237,33 @@ def probe_wsl_env(distro: str) -> WslEnvStatus:
     if not sys.platform.startswith("win"):
         return WslEnvStatus(distro=distro, error="当前系统非 Windows，无法探测 WSL。")
     probe_script = (
-        "PY=$(command -v python3 || true); "
-        'if [ -n "$PY" ]; then '
-        '  VER=$($PY -c \'import sys; print(".".join(map(str, sys.version_info[:3])))\' '
-        "2>/dev/null || true); "
-        "  OK=$($PY -c 'import sys; print(1 if sys.version_info>=(3,10) else 0)' "
-        "2>/dev/null || echo 0); "
-        "  VENV=$($PY -c 'import venv; print(1)' 2>/dev/null || echo 0); "
-        "else VER=; OK=0; VENV=0; fi; "
-        "GIT=$(command -v git >/dev/null 2>&1 && echo 1 || echo 0); "
-        "AD=$(command -v autodeme 2>/dev/null || true); "
-        'if [ -z "$AD" ] && [ -x "$HOME/.local/share/autodeme-wsl/.venv/bin/autodeme" ]; then '
-        '  AD="$HOME/.local/share/autodeme-wsl/.venv/bin/autodeme"; '
-        "fi; "
-        'echo "PY_VER=$VER"; echo "PY_OK=$OK"; echo "HAS_VENV=$VENV"; '
-        'echo "HAS_GIT=$GIT"; echo "AUTODEME_PATH=$AD"'
+        _WSL_FIND_PYTHON_SNIPPET
+        + "\n"
+        + "GIT=$(command -v git >/dev/null 2>&1 && echo 1 || echo 0)\n"
+        + "AD=$(command -v autodeme 2>/dev/null || true)\n"
+        + 'if [ -z "$AD" ] && [ -x "$HOME/.local/share/autodeme-wsl/.venv/bin/autodeme" ]; then\n'
+        + '  AD="$HOME/.local/share/autodeme-wsl/.venv/bin/autodeme"\n'
+        + "fi\n"
+        + 'echo "PY_PATH=$PY"\n'
+        + 'echo "PY_VER=$PY_VER"\n'
+        + 'echo "PY_OK=$PY_OK"\n'
+        + 'echo "HAS_VENV=$HAS_VENV"\n'
+        + 'echo "HAS_GIT=$GIT"\n'
+        + 'echo "AUTODEME_PATH=$AD"\n'
     )
     cmd = ["wsl.exe"]
     if distro.strip():
         cmd.extend(["-d", distro.strip()])
-    cmd.extend(["--", "bash", "-lc", probe_script])
+    # 通过 stdin 传给 `bash -s`，彻底规避 Windows argv 引号转义导致的探测失败
+    cmd.extend(["--", "bash", "-s"])
     try:
-        proc = subprocess.run(cmd, capture_output=True, timeout=15, check=False)
+        proc = subprocess.run(
+            cmd,
+            input=probe_script.replace("\r\n", "\n").encode("utf-8"),
+            capture_output=True,
+            timeout=15,
+            check=False,
+        )
     except (OSError, subprocess.TimeoutExpired) as exc:
         return WslEnvStatus(distro=distro, error=f"探测 WSL 失败: {exc}")
     if proc.returncode != 0:
@@ -244,15 +282,15 @@ def build_wsl_setup_script(
     venv_dir = "$HOME/.local/share/autodeme-wsl/.venv"
     header = (
         "set -euo pipefail\n"
-        'echo "[STEP 1/4] 检查 WSL2 Python 3.10+ 与 venv..."\n'
-        "command -v python3 >/dev/null 2>&1 || { echo 'ERROR: 未找到 python3' >&2; exit 2; }\n"
-        "python3 -c 'import sys; sys.exit(0 if sys.version_info>=(3,10) else 1)' "
-        "|| { echo 'ERROR: 需要 Python 3.10+' >&2; exit 2; }\n"
-        "python3 -c 'import venv' >/dev/null 2>&1 "
-        "|| { echo 'ERROR: 缺少 python3-venv 模块' >&2; exit 2; }\n"
+        'echo "[STEP 1/4] 检查 WSL2 Python 3.10+ 与 venv..."\n' + _WSL_FIND_PYTHON_SNIPPET + "\n"
+        '[ "$PY_OK" = "1" ] && [ -n "$PY" ] || '
+        "{ echo 'ERROR: WSL 内未找到 Python 3.10+' >&2; exit 2; }\n"
+        '[ "$HAS_VENV" = "1" ] || '
+        "{ echo 'ERROR: 缺少 python3-venv 模块' >&2; exit 2; }\n"
+        'echo "使用 Python: $PY ($PY_VER)"\n'
         'echo "[STEP 2/4] 创建隔离虚拟环境..."\n'
-        f'mkdir -p "$HOME/.local/share/autodeme-wsl"\n'
-        f'if [ ! -x "{venv_dir}/bin/python" ]; then python3 -m venv "{venv_dir}"; fi\n'
+        'mkdir -p "$HOME/.local/share/autodeme-wsl"\n'
+        f'if [ ! -x "{venv_dir}/bin/python" ]; then "$PY" -m venv "{venv_dir}"; fi\n'
     )
     if mode == "offline":
         wsl_bundle = windows_to_wsl_path(bundle_win_path)
@@ -298,9 +336,15 @@ def setup_wsl_backend(
     cmd = ["wsl.exe"]
     if distro.strip():
         cmd.extend(["-d", distro.strip()])
-    cmd.extend(["--", "bash", "-lc", script])
+    cmd.extend(["--", "bash", "-s"])
     try:
-        proc = subprocess.run(cmd, capture_output=True, timeout=600, check=False)
+        proc = subprocess.run(
+            cmd,
+            input=script.replace("\r\n", "\n").encode("utf-8"),
+            capture_output=True,
+            timeout=600,
+            check=False,
+        )
     except (OSError, subprocess.TimeoutExpired) as exc:
         return False, f"执行 WSL 初始化失败: {exc}"
     out = (decode_wsl_output(proc.stdout) + "\n" + decode_wsl_output(proc.stderr)).strip()

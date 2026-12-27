@@ -33,7 +33,9 @@ def test_detect_wsl_distros_on_windows(monkeypatch) -> None:
     fake = subprocess.CompletedProcess(
         args=["wsl.exe", "--list", "--quiet"],
         returncode=0,
-        stdout="Ubuntu-24.04\r\n\r\nDebian\r\n".encode("utf-16-le"),
+        stdout="docker-desktop\r\ndocker-desktop-data\r\nUbuntu-24.04\r\n\r\nDebian\r\n".encode(
+            "utf-16-le"
+        ),
         stderr=b"",
     )
     monkeypatch.setattr("autodeme.wsl.subprocess.run", lambda *a, **k: fake)
@@ -149,7 +151,9 @@ def test_build_wsl_setup_script_online_and_offline_no_sudo(tmp_path: Path, monke
     online = build_wsl_setup_script(mode="online")
     assert "sudo" not in online
     assert "[STEP 1/4]" in online and "[STEP 4/4]" in online
+    assert "python3.13" in online
     assert ".local/share/autodeme-wsl/.venv" in online
+    assert "/mnt/*" in online
 
     offline = build_wsl_setup_script(
         mode="offline",
@@ -185,3 +189,39 @@ def test_apply_gh_proxy() -> None:
     assert apply_gh_proxy("https://example.com/file.exe", "https://ghfast.top") == (
         "https://example.com/file.exe"
     )
+
+
+def test_wsl_find_python_snippet_in_real_bash(tmp_path: Path) -> None:
+    from autodeme.wsl import _WSL_FIND_PYTHON_SNIPPET, parse_wsl_probe_output
+
+    # 用真实 bash -s 跑探测脚本，验证零语法/转义错误并能选中 python3.13
+    fake_bin = tmp_path / "bin"
+    fake_bin.mkdir()
+    fake_py = fake_bin / "python3.13"
+    fake_py.write_text(
+        "#!/bin/sh\n"
+        'if echo "$*" | grep -q "version_info >="; then exit 0; fi\n'
+        'if echo "$*" | grep -q "join(map"; then echo "3.13.2"; exit 0; fi\n'
+        'if echo "$*" | grep -q "import venv"; then echo "1"; exit 0; fi\n'
+        "exit 0\n",
+        encoding="utf-8",
+    )
+    fake_py.chmod(0o755)
+    script = (
+        f'export PATH="{fake_bin}:$PATH"\n'
+        + _WSL_FIND_PYTHON_SNIPPET
+        + '\necho "PY_PATH=$PY"\necho "PY_VER=$PY_VER"\necho "PY_OK=$PY_OK"\n'
+        + 'echo "HAS_VENV=$HAS_VENV"\n'
+    )
+    proc = subprocess.run(
+        ["bash", "-s"],
+        input=script.encode("utf-8"),
+        capture_output=True,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr.decode("utf-8", errors="replace")
+    status = parse_wsl_probe_output("Ubuntu", proc.stdout.decode("utf-8"))
+    assert status.python_ok is True
+    assert status.python_version == "3.13.2"
+    assert status.python_path == str(fake_py)
+    assert status.has_venv_module is True

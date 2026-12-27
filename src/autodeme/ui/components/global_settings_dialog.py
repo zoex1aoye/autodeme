@@ -26,11 +26,35 @@ async def open_global_settings_dialog(
     toolchains = await service.get_global_toolchains()
     dirty = {"value": False}
 
-    def _has_available_jdk() -> ToolchainEntry | None:
+    def _parse_jdk_major(entry: ToolchainEntry) -> int | None:
+        import re
+
+        text = f"{entry.version or ''} {entry.name or ''}"
+        m = re.search(r"\b1\.(\d+)(?:\.\d+)?\b", text)
+        if m:
+            return int(m.group(1))
+        m2 = re.search(r"(?<!\.)\b(\d{1,2})(?:\.\d+)*\b", text)
+        if m2:
+            val = int(m2.group(1))
+            if 5 <= val <= 40:
+                return val
+        return None
+
+    def _inspect_jdtls_jdk() -> tuple[ToolchainEntry | None, ToolchainEntry | None]:
+        """返回 `(可用的 JDK 17+ 运行时, 任意已存在的 JDK)`。"""
         jdks = [e for e in toolchains.entries if e.kind == "java" and Path(e.path).exists()]
         if not jdks:
-            return None
-        return next((e for e in jdks if e.is_default), jdks[0])
+            return None, None
+        any_jdk = next((e for e in jdks if e.is_default), jdks[0])
+        eligible: list[tuple[int, int, ToolchainEntry]] = []
+        for e in jdks:
+            major = _parse_jdk_major(e)
+            if major is not None and major >= 17:
+                eligible.append((1 if e.is_default else 0, major, e))
+        if not eligible:
+            return None, any_jdk
+        eligible.sort(key=lambda item: (item[0], item[1]), reverse=True)
+        return eligible[0][2], any_jdk
 
     with (
         ui.dialog() as dlg,
@@ -343,7 +367,7 @@ async def open_global_settings_dialog(
                 )
 
             def _refresh_lsp_jdk_gate(cur_budget: GlobalLspBudget) -> None:
-                jdk = _has_available_jdk()
+                jdtls_jdk, any_jdk = _inspect_jdtls_jdk()
                 snap = service.get_lsp_status_snapshot()
                 active = snap.get("active_count", 0)
                 max_c = snap.get("max_clients", cur_budget.effective_max_clients())
@@ -352,18 +376,39 @@ async def open_global_settings_dialog(
                     f"生效并发上限: {cur_budget.effective_max_clients()} · "
                     f"活跃: {active}/{max_c} · 低优参考仓: {low_p}"
                 )
-                if jdk is not None:
+                if jdtls_jdk is not None:
                     lsp_jdtls_in.enable()
-                    jdk_badge.text = f"Java LSP 就绪 · {jdk.name}"
-                    jdk_badge.props(remove="color=negative", add="color=teal-7")
+                    jdk_badge.text = f"Java LSP 就绪 · {jdtls_jdk.name}"
+                    jdk_badge.props(
+                        remove="color=negative color=warning",
+                        add="color=teal-7",
+                    )
                     jdk_hint_lbl.text = ""
+                elif any_jdk is not None:
+                    major = _parse_jdk_major(any_jdk)
+                    ver_lbl = f"JDK {major}" if major else any_jdk.name
+                    lsp_jdtls_in.disable()
+                    jdk_badge.text = f"需要 JDK 17+（当前仅 {ver_lbl}）"
+                    jdk_badge.props(
+                        remove="color=teal-7 color=negative",
+                        add="color=warning",
+                    )
+                    jdk_hint_lbl.text = (
+                        f"检测到 {ver_lbl}，但 jdtls 服务本身需要 JDK 17+ 才能运行"
+                        "（不影响目标项目继续使用 JDK 8 编译）；请在下方「本机工具链」中添加 "
+                        "JDK 17 或 21。"
+                    )
+                    jdk_hint_lbl.classes(replace="text-caption text-orange-9")
                 else:
                     lsp_jdtls_in.disable()
                     jdk_badge.text = "未检测到 JDK"
-                    jdk_badge.props(remove="color=teal-7", add="color=negative")
+                    jdk_badge.props(
+                        remove="color=teal-7 color=warning",
+                        add="color=negative",
+                    )
                     jdk_hint_lbl.text = (
                         "本机未检测到可用 JDK，Java 语义服务（jdtls）配置已禁用；"
-                        "请先在下方「本机工具链」中自动探测或添加 JDK。"
+                        "请先在下方「本机工具链」中自动探测或添加 JDK 17+。"
                     )
                     jdk_hint_lbl.classes(replace="text-caption text-negative")
 
